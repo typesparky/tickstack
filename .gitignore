@@ -1,0 +1,6 @@
+build/
+.cache/
+third_party/
+*.o
+*.swp
+compile_commands.json
