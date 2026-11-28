@@ -1,0 +1,23 @@
+max_msgs 20000000
+msgs 20000000
+truncated 0
+errors 0
+type A 8192513
+type C 5779
+type D 7088642
+type E 259352
+type F 811061
+type H 8851
+type I 1067081
+type L 210669
+type P 69396
+type Q 8849
+type R 8849
+type S 3
+type U 1541501
+type V 1
+type X 718562
+type Y 8891
+symbols 8840
+live 1726603
+digest 68cbd00e4567c3ca

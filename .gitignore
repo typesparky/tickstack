@@ -1,6 +1,8 @@
 build/
 .cache/
 third_party/
+tests/data/*
+!tests/data/*.golden
 *.o
 *.swp
 compile_commands.json
