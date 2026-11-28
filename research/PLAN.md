@@ -50,7 +50,7 @@ drop across the 3 rounds. `score` is reported for continuity only.
 | H5 | Symbol interning via hash + sorted-on-demand keys | every add interns its symbol | ❌ falsified: +0.7% (within noise) at 8,841 symbols; reverted |
 
 **Stop condition met** after H5: two consecutive non-improving iterations.
-Final kept configuration:  (HashLevelIdx + OpenRefMixIdx) + packed
+Final kept configuration: best_pair (HashLevelIdx + OpenRefMixIdx) + packed
 Order = **~580-592 ns/msg vs 1267.52 baseline on the pinned prefix (2.18×)**,
 digest-identical to M1, differential fuzz clean on the winning variant.
 
