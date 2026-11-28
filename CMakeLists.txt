@@ -14,6 +14,9 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 add_executable(itch_replay tools/replay.cpp)
 target_include_directories(itch_replay PRIVATE src)
 
+add_executable(book_bench tools/book_bench.cpp)
+target_include_directories(book_bench PRIVATE src)
+
 add_executable(tick_fuzz tests/fuzz.cpp)
 target_include_directories(tick_fuzz PRIVATE src tests)
 

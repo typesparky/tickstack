@@ -1,0 +1,63 @@
+#pragma once
+// Variant registry for the book-structure research bench.
+//
+// IBook is the measurement interface: a virtual feed() call per message adds
+// a small constant cost, but it is IDENTICAL for every variant (including the
+// map_uum control), so A/B ratios stay fair. Absolute ns/msg is slightly
+// inflated for all variants equally — documented in research/PLAN.md.
+#include <functional>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "apply.hpp"
+#include "book.hpp"
+
+namespace bench {
+
+struct IBook {
+  virtual ~IBook() = default;
+  virtual bool feed(const unsigned char* p, uint64_t* counts) = 0;
+  virtual uint64_t digest() const = 0;
+  virtual size_t live() const = 0;
+};
+
+template <class B>
+struct Adapter final : IBook {
+  B b;
+  bool feed(const unsigned char* p, uint64_t* counts) override {
+    return apply_msg(b, p, counts);
+  }
+  uint64_t digest() const override { return b.digest(); }
+  size_t live() const override { return b.live(); }
+};
+
+using Factory = std::function<std::unique_ptr<IBook>()>;
+
+inline std::unordered_map<std::string, Factory>& registry() {
+  static std::unordered_map<std::string, Factory> r;
+  return r;
+}
+inline const std::vector<std::string>& order() {
+  static std::vector<std::string> o;
+  return o;
+}
+inline bool reg(const std::string& name, Factory f) {
+  registry()[name] = std::move(f);
+  const_cast<std::vector<std::string>&>(order()).push_back(name);
+  return true;
+}
+inline Factory find(const std::string& name) {
+  const auto it = registry().find(name);
+  return it == registry().end() ? nullptr : it->second;
+}
+
+// ---- Variants -------------------------------------------------------------
+
+// map_uum: baseline policies (std::map levels + unordered_map refs).
+// This is also the CONTROL variant for every A/B comparison.
+inline const bool _reg_map_uum =
+    reg("map_uum", [] { return std::unique_ptr<IBook>(new Adapter<book::Book>()); });
+
+}  // namespace bench
