@@ -18,7 +18,7 @@ a shared VPS.
 | M3 | XDP receiver + eBPF timestamps + flight recorder | — | per-packet kernel→userspace timeline; bypass vs kernel-stack A/B |
 | M4 | Perf CI gate + methodology writeup | — | gate fails on injected regression |
 
-## Environment (probed 2026-11-28, host `clawdbot`)
+## Environment (probed 2026-11-28, build server)
 
 | Fact | Value | Consequence |
 |---|---|---|

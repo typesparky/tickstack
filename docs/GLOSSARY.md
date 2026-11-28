@@ -53,7 +53,7 @@ deeper (SPEC.md, PIPELINE.md, M2.md, R2_churn.md).
 | BTF | BPF Type Format | kernel type metadata in `/sys/kernel/btf/vmlinux` — lets eBPF tools adapt to any kernel without headers |
 | CO-RE | Compile Once, Run Everywhere | the eBPF technique that uses BTF so one binary works across kernel versions |
 | kprobe | Kernel Probe | eBPF/trace mechanism to hook almost any kernel function (our flight recorder's sensor) |
-| KVM | Kernel-based Virtual Machine | the hypervisor type — our server is a KVM guest on Contabo |
+| KVM | Kernel-based Virtual Machine | the hypervisor type — our server is a KVM guest on a budget VPS provider |
 | mmap | Memory Map (syscall) | maps a file/device directly into your address space — how we replay 8.66GB without copying |
 | vCPU | Virtual CPU | a slice of a physical core handed to the VM; ours are shared with other tenants |
 
