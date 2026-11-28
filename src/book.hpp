@@ -12,6 +12,7 @@
 // book::Book is the M1 baseline instantiation (std::map levels +
 // unordered_map refs); alternative policies plug in via the same interface
 // and must reproduce the pinned digests exactly (research/PLAN.md).
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -60,7 +61,7 @@ struct UMapRefIdx {
   void erase(uint64_t ref) { m.erase(ref); }
 };
 
-// ---- Ref index policy: open addressing + multiplicative mixing (H2b) -------
+// ---- Ref index policy: open addressing + multiplicative mixing (H2b, kept)
 // H2 (identity-mapped sequential keys) clustered catastrophically: ratio
 // 2.2578, reverted. Mixing the key (high bits of ref * φ) scatters home
 // slots; backward-shift deletion still avoids tombstones. Refs are nonzero,
@@ -137,6 +138,125 @@ struct OpenRefMixIdx {
         i = j;
       }
       j = (j + 1) & mask;
+    }
+  }
+};
+
+// ---- Level index policy: open-addressing hash, mixed keys (H3) -------------
+// Per-symbol, per-side table. Prices are uint32 raw ticks and cluster near
+// the mid, so home slots use the same multiplicative mix that fixed H2.
+// Empty slot sentinel: raw price 0 (never a traded tick). Ordered traversal
+// collects keys and sorts on demand — canonical/digest only, never on the
+// per-message path.
+struct HashLevelIdx {
+  struct Slot {
+    uint32_t price = 0;  // 0 = empty sentinel (raw price 0 never traded)
+    uint32_t used = 0;
+    Level lv;
+  };
+  mutable std::vector<uint32_t> scratch_;
+  std::vector<Slot> slots_;
+  size_t bits_ = 5;
+  size_t count_ = 0;
+  static constexpr uint64_t kMul = 0x9E3779B97F4A7C15ULL;
+
+  size_t cap() const { return size_t(1) << bits_; }
+  size_t home(uint32_t price) const {
+    return static_cast<size_t>((price * kMul) >> (64 - bits_));
+  }
+
+  HashLevelIdx() { slots_.assign(cap(), Slot{}); }
+
+  void rehash(size_t bits) {
+    std::vector<Slot> old = std::move(slots_);
+    bits_ = bits;
+    count_ = 0;
+    slots_.assign(cap(), Slot{});
+    for (const Slot& s : old)
+      if (s.used) insert_raw(s.price, s.lv);
+  }
+
+  void insert_raw(uint32_t price, const Level& lv) {
+    size_t i = home(price);
+    while (slots_[i].used != 0) i = (i + 1) & (cap() - 1);
+    slots_[i].price = price;
+    slots_[i].used = 1;
+    slots_[i].lv = lv;
+    ++count_;
+  }
+
+  Level& at_or_create(uint64_t price) {
+    const uint32_t p = static_cast<uint32_t>(price);  // ITCH prices < 2^32
+    size_t i = home(p);
+    while (slots_[i].used != 0) {
+      if (slots_[i].price == p) return slots_[i].lv;
+      i = (i + 1) & (cap() - 1);
+    }
+    if ((count_ + 1) * 10 >= cap() * 7) {  // grow first: ref must stay valid
+      rehash(bits_ + 1);
+      return at_or_create(p);
+    }
+    slots_[i].price = p;
+    slots_[i].used = 1;
+    slots_[i].lv = Level{};
+    ++count_;
+    return slots_[i].lv;
+  }
+
+  Level* find(uint64_t price) {
+    const uint32_t p = static_cast<uint32_t>(price);
+    size_t i = home(p);
+    while (slots_[i].used != 0) {
+      if (slots_[i].price == p) return &slots_[i].lv;
+      i = (i + 1) & (cap() - 1);
+    }
+    return nullptr;
+  }
+  const Level* find(uint32_t p) const {
+    size_t i = home(p);
+    while (slots_[i].used != 0) {
+      if (slots_[i].price == p) return &slots_[i].lv;
+      i = (i + 1) & (cap() - 1);
+    }
+    return nullptr;
+  }
+
+  void erase(uint64_t price) {
+    const uint32_t p = static_cast<uint32_t>(price);
+    size_t i = home(p);
+    while (slots_[i].used != 0) {
+      if (slots_[i].price == p) break;
+      i = (i + 1) & (cap() - 1);
+    }
+    if (slots_[i].used == 0) return;
+    slots_[i] = Slot{};
+    --count_;
+    const size_t mask = cap() - 1;
+    size_t j = (i + 1) & mask;
+    while (slots_[j].used != 0) {
+      const size_t h = home(slots_[j].price);
+      const bool move = (i < j) ? (h <= i || h > j) : (h <= i && h > j);
+      if (move) {
+        slots_[i] = slots_[j];
+        slots_[j] = Slot{};
+        i = j;
+      }
+      j = (j + 1) & mask;
+    }
+  }
+
+  size_t size() const { return count_; }
+
+  template <class F>
+  void for_each_sorted(bool ascending, F&& f) const {
+    scratch_.clear();
+    for (const Slot& s : slots_)
+      if (s.used) scratch_.push_back(s.price);
+    std::sort(scratch_.begin(), scratch_.end());
+    if (ascending) {
+      for (uint32_t p : scratch_) f(p, *find(p));
+    } else {
+      for (auto it = scratch_.rbegin(); it != scratch_.rend(); ++it) f(*it, *find(*it));
     }
   }
 };

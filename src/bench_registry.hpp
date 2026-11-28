@@ -60,10 +60,22 @@ inline Factory find(const std::string& name) {
 inline const bool _reg_map_uum =
     reg("map_uum", [] { return std::unique_ptr<IBook>(new Adapter<book::Book>()); });
 
-// openrefmix (H2b): open addressing with multiplicative key mixing.
+// openrefmix (H2b, KEPT): open addressing with multiplicative key mixing.
 inline const bool _reg_openrefmix =
     reg("openrefmix", [] {
       return std::unique_ptr<IBook>(new Adapter<book::BookT<book::StdLevelIdx, book::OpenRefMixIdx>>());
+    });
+
+// hashlvl (H3): mixed-hash level index; refs still unordered_map.
+inline const bool _reg_hashlvl =
+    reg("hashlvl", [] {
+      return std::unique_ptr<IBook>(new Adapter<book::BookT<book::HashLevelIdx, book::UMapRefIdx>>());
+    });
+
+// best_pair (H6 planned): HashLevelIdx + OpenRefMixIdx composed.
+inline const bool _reg_best_pair =
+    reg("best_pair", [] {
+      return std::unique_ptr<IBook>(new Adapter<book::BookT<book::HashLevelIdx, book::OpenRefMixIdx>>());
     });
 
 }  // namespace bench
