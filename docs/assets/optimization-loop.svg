@@ -1,0 +1,46 @@
+<svg width="900" height="420" viewBox="0 0 900 420" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+  <rect width="900" height="420" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="450" y="30" text-anchor="middle" fill="#1f2328" font-size="15" font-weight="600">Book update cost per message — optimization loop (20M-msg prefix)</text>
+  <g stroke="#d8dee4" stroke-width="1">
+    <line x1="90" y1="320" x2="870" y2="320"/>
+    <line x1="90" y1="255" x2="870" y2="255" stroke-dasharray="3 3"/>
+    <line x1="90" y1="190" x2="870" y2="190" stroke-dasharray="3 3"/>
+    <line x1="90" y1="125" x2="870" y2="125" stroke-dasharray="3 3"/>
+    <line x1="90" y1="60" x2="870" y2="60" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#57606a" font-size="11" text-anchor="end">
+    <text x="82" y="324">0</text>
+    <text x="82" y="259">350</text>
+    <text x="82" y="194">700</text>
+    <text x="82" y="129">1050</text>
+    <text x="82" y="64">1400</text>
+  </g>
+  <text x="28" y="20" fill="#57606a" font-size="11">ns/msg</text>
+  <line x1="90" y1="84.6" x2="870" y2="84.6" stroke="#8c959f" stroke-dasharray="6 4"/>
+  <text x="866" y="80" text-anchor="end" fill="#57606a" font-size="11">M1 baseline 1267.5</text>
+  <rect x="108.7" y="84.6" width="76" height="235.4" fill="#8c959f"/>
+  <rect x="242" y="74.6" width="76" height="245.4" fill="#0969da"/>
+  <rect x="375.3" y="139.7" width="76" height="180.3" fill="#0969da"/>
+  <rect x="508.7" y="145.4" width="76" height="174.6" fill="#0969da"/>
+  <rect x="642" y="206.9" width="76" height="113.1" fill="#8250df"/>
+  <rect x="775.3" y="212.2" width="76" height="107.8" fill="#1a7f37"/>
+  <g fill="#1f2328" text-anchor="middle" font-size="12" font-weight="600">
+    <text x="146.7" y="78">1267.5</text>
+    <text x="280" y="68">1321.3</text>
+    <text x="413.3" y="133">970.6</text>
+    <text x="546.7" y="139">940.0</text>
+    <text x="680" y="200">609.1</text>
+    <text x="813.3" y="206">580.4</text>
+  </g>
+  <g fill="#57606a" text-anchor="middle" font-size="11">
+    <text x="146.7" y="340">M1 baseline</text>
+    <text x="280" y="340">+H1 policies</text>
+    <text x="413.3" y="340">+H2b ref idx</text>
+    <text x="546.7" y="340">+H3 level idx</text>
+    <text x="680" y="340">+H6 composed</text>
+    <text x="813.3" y="340">+H4 slab 32B</text>
+  </g>
+  <text x="813.3" y="356" text-anchor="middle" fill="#1a7f37" font-size="12" font-weight="600">2.18× faster</text>
+  <text x="450" y="386" text-anchor="middle" fill="#57606a" font-size="11">Interleaved A/B medians. H2 (identity-keyed open addressing) was reverted at ratio 2.26× — slower is still a result.</text>
+  <text x="450" y="404" text-anchor="middle" fill="#57606a" font-size="11">Every kept state is digest-identical to the baseline on a pinned 20M-message prefix of a real Nasdaq day.</text>
+</svg>

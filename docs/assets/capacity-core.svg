@@ -1,0 +1,44 @@
+<svg width="900" height="360" viewBox="0 0 900 360" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+  <rect width="900" height="360" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="450" y="30" text-anchor="middle" fill="#1f2328" font-size="15" font-weight="600">Sustained throughput per core (K msgs/s)</text>
+  <g stroke="#d8dee4" stroke-width="1">
+    <line x1="100" y1="300" x2="870" y2="300"/>
+    <line x1="100" y1="233.3" x2="870" y2="233.3" stroke-dasharray="3 3"/>
+    <line x1="100" y1="166.7" x2="870" y2="166.7" stroke-dasharray="3 3"/>
+    <line x1="100" y1="100" x2="870" y2="100" stroke-dasharray="3 3"/>
+    <line x1="100" y1="33.3" x2="870" y2="33.3" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#57606a" font-size="11" text-anchor="end">
+    <text x="92" y="304">0</text>
+    <text x="92" y="237">500</text>
+    <text x="92" y="170">1000</text>
+    <text x="92" y="104">1500</text>
+    <text x="92" y="37">2000</text>
+  </g>
+  <text x="28" y="20" fill="#57606a" font-size="11">K msgs/s / core</text>
+  <rect x="230" y="270" width="95" height="30" fill="#8c959f"/>
+  <rect x="335" y="228.3" width="95" height="71.7" fill="#1a7f37"/>
+  <rect x="560" y="206.2" width="95" height="93.8" fill="#8c959f"/>
+  <rect x="665" y="53" width="95" height="247" fill="#1a7f37"/>
+  <g fill="#1f2328" text-anchor="middle" font-size="12" font-weight="600">
+    <text x="277.5" y="264">346K</text>
+    <text x="382.5" y="222">635K</text>
+    <text x="607.5" y="200">788K</text>
+    <text x="712.5" y="47">1710K</text>
+  </g>
+  <g fill="#1a7f37" text-anchor="middle" font-size="13" font-weight="600">
+    <text x="382.5" y="206">+83%</text>
+    <text x="712.5" y="40">+117%</text>
+  </g>
+  <g fill="#57606a" text-anchor="middle" font-size="12">
+    <text x="330" y="330">Full-day average mix</text>
+    <text x="660" y="330">Deep-book prefix (worst case)</text>
+  </g>
+  <g font-size="11">
+    <rect x="120" y="45" width="12" height="12" fill="#8c959f"/>
+    <text x="138" y="55" fill="#57606a">before</text>
+    <rect x="200" y="45" width="12" height="12" fill="#1a7f37"/>
+    <text x="218" y="55" fill="#57606a">after</text>
+  </g>
+  <text x="450" y="350" text-anchor="middle" fill="#57606a" font-size="11">Same stripes → half the infrastructure for a given feed. Same infra → 2× burst headroom at the open.</text>
+</svg>

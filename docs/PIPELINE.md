@@ -11,6 +11,22 @@ wire → NIC → DMA → RX ring → (kernel stack OR bypass) → parse → sequ
        ↓ eBPF/timestamps/flight recorder instrument every hop (M3)
 ```
 
+The same pipeline, renderable:
+
+```mermaid
+flowchart LR
+    A["ITCH feed<br>282M msgs / day"] --> B["NIC RX ring<br>DMA"]
+    B --> C["AF_XDP bypass<br>(M3)"]
+    C --> D["parse + validate<br>ITCH 5.0"]
+    D --> E["sequence check<br>gap = recovery"]
+    E --> F["order book<br>89.5 ns/cmd"]
+    F --> G["matching<br>price-locked FIFO"]
+    G --> H["gateway<br>fills out"]
+    R["eBPF flight recorder<br>(M3)"] -.-> D
+    R -.-> F
+    R -.-> G
+```
+
 ---
 
 ## Stage 0 — The wire and the NIC: the packet is in memory before the CPU knows it exists

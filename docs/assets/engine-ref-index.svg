@@ -1,0 +1,31 @@
+<svg width="900" height="320" viewBox="0 0 900 320" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+  <rect width="900" height="320" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="450" y="30" text-anchor="middle" fill="#1f2328" font-size="15" font-weight="600">Matching engine — ref-index policy (2M-command OUCH log)</text>
+  <g stroke="#d8dee4" stroke-width="1">
+    <line x1="140" y1="280" x2="840" y2="280"/>
+    <line x1="140" y1="200" x2="840" y2="200" stroke-dasharray="3 3"/>
+    <line x1="140" y1="120" x2="840" y2="120" stroke-dasharray="3 3"/>
+    <line x1="140" y1="40" x2="840" y2="40" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#57606a" font-size="11" text-anchor="end">
+    <text x="132" y="284">0</text>
+    <text x="132" y="204">50</text>
+    <text x="132" y="124">100</text>
+    <text x="132" y="44">150</text>
+  </g>
+  <text x="28" y="20" fill="#57606a" font-size="11">ns/cmd</text>
+  <rect x="240" y="48.8" width="140" height="231.2" fill="#8c959f"/>
+  <rect x="520" y="123.2" width="140" height="156.8" fill="#1a7f37"/>
+  <g fill="#1f2328" text-anchor="middle" font-size="12" font-weight="600">
+    <text x="310" y="43">133.4</text>
+    <text x="590" y="117">89.5</text>
+  </g>
+  <g fill="#57606a" text-anchor="middle" font-size="12">
+    <text x="310" y="310">unordered_map refs</text>
+    <text x="590" y="310">mixed open addressing</text>
+  </g>
+  <g fill="#1a7f37" text-anchor="middle" font-size="13" font-weight="600">
+    <text x="590" y="105">−33%</text>
+  </g>
+  <text x="450" y="300" text-anchor="middle" fill="#57606a" font-size="11">The M1 research finding transfers to the matching engine — ref-index policy is a pluggable parameter, Outcomes fuzz-identical.</text>
+</svg>

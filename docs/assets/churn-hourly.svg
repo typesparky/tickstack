@@ -1,0 +1,33 @@
+<svg width="900" height="390" viewBox="0 0 900 390" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+  <rect width="900" height="390" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="450" y="30" text-anchor="middle" fill="#1f2328" font-size="15" font-weight="600">Touch changes per 1k messages, by UTC hour (full day)</text>
+  <g stroke="#d8dee4" stroke-width="1">
+    <line x1="100" y1="320" x2="880" y2="320"/>
+    <line x1="100" y1="255" x2="880" y2="255" stroke-dasharray="3 3"/>
+    <line x1="100" y1="190" x2="880" y2="190" stroke-dasharray="3 3"/>
+    <line x1="100" y1="125" x2="880" y2="125" stroke-dasharray="3 3"/>
+    <line x1="100" y1="60" x2="880" y2="60" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#57606a" font-size="11" text-anchor="end">
+    <text x="92" y="324">0</text>
+    <text x="92" y="259">100</text>
+    <text x="92" y="194">200</text>
+    <text x="92" y="129">300</text>
+    <text x="92" y="64">400</text>
+  </g>
+  <text x="28" y="20" fill="#57606a" font-size="11">changes / 1k msgs</text>
+  <line x1="100" y1="250.9" x2="880" y2="250.9" stroke="#8c959f" stroke-dasharray="6 4"/>
+  <text x="878" y="246" text-anchor="end" fill="#57606a" font-size="11">day avg 106.3</text>
+  <polyline points="135.5,180.3 206.4,178.2 277.3,197 348.2,153.6 419.1,229.8 490,256.2 560.9,260.3 631.8,266.5 702.7,78.1 773.6,195.8 844.5,118.7" fill="none" stroke="#0969da" stroke-width="2.5"/>
+  <g fill="#0969da">
+    <circle cx="135.5" cy="180.3" r="4"/><circle cx="206.4" cy="178.2" r="4"/><circle cx="277.3" cy="197" r="4"/><circle cx="348.2" cy="153.6" r="4"/><circle cx="419.1" cy="229.8" r="4"/><circle cx="490" cy="256.2" r="4"/><circle cx="560.9" cy="260.3" r="4"/><circle cx="631.8" cy="266.5" r="4"/><circle cx="702.7" cy="78.1" r="4"/><circle cx="773.6" cy="195.8" r="4"/><circle cx="844.5" cy="118.7" r="4"/>
+  </g>
+  <g fill="#1f2328" font-size="11" text-anchor="middle">
+    <text x="135.5" y="173">215</text><text x="206.4" y="171">218</text><text x="277.3" y="190">189</text><text x="348.2" y="147">256</text><text x="419.1" y="223">139</text><text x="490" y="249">98</text><text x="560.9" y="253">92</text><text x="631.8" y="259">82</text><text x="702.7" y="71">372</text><text x="773.6" y="189">191</text><text x="844.5" y="112">310</text>
+  </g>
+  <g fill="#57606a" font-size="11" text-anchor="middle">
+    <text x="135.5" y="340">04</text><text x="206.4" y="340">05</text><text x="277.3" y="340">07</text><text x="348.2" y="340">08</text><text x="419.1" y="340">09</text><text x="490" y="340">11</text><text x="560.9" y="340">14</text><text x="631.8" y="340">15</text><text x="702.7" y="340">17</text><text x="773.6" y="340">18</text><text x="844.5" y="340">20</text>
+    <text x="490" y="362">UTC hour (gaps = no feed activity)</text>
+  </g>
+  <text x="450" y="382" text-anchor="middle" fill="#57606a" font-size="11">Pre-market and closing hours churn hardest per message — few quotes absorbing many revisions. Mid-session churn is calm even at peak volume.</text>
+</svg>
