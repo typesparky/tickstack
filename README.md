@@ -1,12 +1,15 @@
 # tickstack
 
-A low-latency market-data stack, built end to end from a real Nasdaq feed.
+An auto-researched, low-latency market data processing system, built end to end from a real Nasdaq feed.
 
 I took one actual Nasdaq TotalView-ITCH trading day — **282 million
 messages, 8.66 GB** — and ran it through everything a venue runs at scale:
 a feed handler, an order book, a matching engine, an order gateway. Then I
-built the measurement rig that most repos skip, so every number here is a
-receipt, not a claim.
+built the measurement rig most repos skip — and pointed a scripted
+**auto-research loop** at it: a deterministic evaluator that measured every
+candidate change against a frozen control build, kept only digest-verified
+wins, and auto-reverted a 2.26x regression along the way. Every number
+here is a receipt, not a claim.
 
 The part I care most about: **every optimization in this repo is proven to
 change nothing.** Full internal state, hashed, before and after. If the

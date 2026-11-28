@@ -7,6 +7,8 @@ result in the ledger from committed artifacts alone.
 
 ---
 
+Called the **auto-research loop** in the README; the precise name is the gated optimization loop.
+
 ## 1. Why structure is the deliverable
 
 "I made it faster" is unfalsifiable. This loop makes three claims
