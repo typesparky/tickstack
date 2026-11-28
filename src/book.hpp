@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "itch.hpp"
+#include "refidx.hpp"
 
 namespace book {
 
@@ -49,98 +50,11 @@ struct StdLevelIdx {
   }
 };
 
-// ---- Ref index policy: unordered_map (M1 baseline) -------------------------
-struct UMapRefIdx {
-  std::unordered_map<uint64_t, int32_t> m;
-  bool contains(uint64_t ref) const { return m.find(ref) != m.end(); }
-  void insert(uint64_t ref, int32_t slot) { m.emplace(ref, slot); }
-  int32_t* find(uint64_t ref) {
-    const auto it = m.find(ref);
-    return it == m.end() ? nullptr : &it->second;
-  }
-  void erase(uint64_t ref) { m.erase(ref); }
-};
-
-// ---- Ref index policy: open addressing + multiplicative mixing (H2b, kept)
-// H2 (identity-mapped sequential keys) clustered catastrophically: ratio
-// 2.2578, reverted. Mixing the key (high bits of ref * φ) scatters home
-// slots; backward-shift deletion still avoids tombstones. Refs are nonzero,
-// so key 0 marks an empty slot.
-struct OpenRefMixIdx {
-  std::vector<uint64_t> keys_;
-  std::vector<int32_t> vals_;
-  size_t bits_ = 16;
-  size_t count_ = 0;
-  static constexpr uint64_t kMul = 0x9E3779B97F4A7C15ULL;
-
-  size_t cap() const { return size_t(1) << bits_; }
-  size_t home(uint64_t ref) const {
-    return static_cast<size_t>((ref * kMul) >> (64 - bits_));
-  }
-
-  OpenRefMixIdx() { rehash(16); }
-
-  void rehash(size_t bits) {
-    std::vector<uint64_t> ok = std::move(keys_);
-    std::vector<int32_t> ov = std::move(vals_);
-    bits_ = bits;
-    count_ = 0;
-    keys_.assign(cap(), 0);
-    vals_.assign(cap(), -1);
-    for (size_t i = 0; i < ok.size(); ++i)
-      if (ok[i] != 0) insert_raw(ok[i], ov[i]);
-  }
-
-  void insert_raw(uint64_t ref, int32_t slot) {
-    size_t i = home(ref);
-    while (keys_[i] != 0) i = (i + 1) & (cap() - 1);
-    keys_[i] = ref;
-    vals_[i] = slot;
-    ++count_;
-  }
-
-  int32_t* find(uint64_t ref) {
-    size_t i = home(ref);
-    while (keys_[i] != 0) {
-      if (keys_[i] == ref) return &vals_[i];
-      i = (i + 1) & (cap() - 1);
-    }
-    return nullptr;
-  }
-  const int32_t* find(uint64_t ref) const {
-    return const_cast<OpenRefMixIdx*>(this)->find(ref);
-  }
-
-  bool contains(uint64_t ref) const { return find(ref) != nullptr; }
-
-  void insert(uint64_t ref, int32_t slot) {
-    if ((count_ + 1) * 10 >= cap() * 7) rehash(bits_ + 1);
-    insert_raw(ref, slot);
-  }
-
-  void erase(uint64_t ref) {
-    size_t i = home(ref);
-    while (keys_[i] != ref) {
-      if (keys_[i] == 0) return;  // absent (invariant violation; ignore)
-      i = (i + 1) & (cap() - 1);
-    }
-    keys_[i] = 0;
-    --count_;
-    const size_t mask = cap() - 1;
-    size_t j = (i + 1) & mask;
-    while (keys_[j] != 0) {
-      const size_t h = home(keys_[j]);
-      const bool move = (i < j) ? (h <= i || h > j) : (h <= i && h > j);
-      if (move) {
-        keys_[i] = keys_[j];
-        vals_[i] = vals_[j];
-        keys_[j] = 0;
-        i = j;
-      }
-      j = (j + 1) & mask;
-    }
-  }
-};
+// ---- Ref index policies ----------------------------------------------------
+// Shared implementations live in refidx.hpp (used by both the M1 book and
+// the M2 matching engine). Aliases keep the M1 names stable.
+using UMapRefIdx = idx::UMapRefIdx;
+using OpenRefMixIdx = idx::OpenRefMixIdx;
 
 // ---- Level index policy: open-addressing hash, mixed keys (H3) -------------
 // Per-symbol, per-side table. Prices are uint32 raw ticks and cluster near

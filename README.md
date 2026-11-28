@@ -14,7 +14,7 @@ a shared VPS.
 |---|---|---|---|
 | M0 | Repo, toolchain, capability audit | ✅ | XDP native attach verified on eth0 (virtio_net), CO-RE via vmlinux BTF |
 | M1 | ITCH 5.0 codec + incremental book + replay harness | ✅ | see `docs/M1.md`: 3×1e7 differential fuzz zero-divergence, byte-exact crosscheck vs independent Python decoder, golden pin, full-day replay of 282M msgs with 0 errors and EOD `live=0` |
-| M2 | Matching engine + OUCH-like gateway | — | determinism: identical state hash across runs/cores |
+| M2 | Matching engine + OUCH-like gateway + sharded lock-free pipeline | ✅ | see docs/M2.md: 4×10M + 4×1M fuzz ops zero-divergence, determinism digest identical across passes/cores (3b35d4c40cc0ea5f), engine 133→90 ns/cmd via M1 ref-index port, SPSC sharded pipeline + equivalence fuzz (shard ≡ single, per-stock digests) |
 | M3 | XDP receiver + eBPF timestamps + flight recorder | — | per-packet kernel→userspace timeline; bypass vs kernel-stack A/B |
 | M4 | Perf CI gate + methodology writeup | — | gate fails on injected regression |
 
