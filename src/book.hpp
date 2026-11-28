@@ -269,9 +269,10 @@ class BookT {
   bool add(uint64_t stock, uint64_t ref, uint8_t side, uint32_t shares, uint64_t price) {
     if (shares == 0 || refs_.contains(ref)) return false;
     const uint32_t si = intern(stock);
+    if (si > 0xFFFF) return false;  // H4 symbol cap exceeded: stream violation
     const int32_t oi = alloc();
     Order& o = orders_[oi];
-    o = {ref, price, shares, si, side, -1, -1};
+    o = {ref, price, shares, static_cast<uint16_t>(si), side, 0, -1, -1};
     Level& lv = syms_[si].side(side).at_or_create(price);
     o.prev = lv.tail; o.next = -1;
     if (lv.tail >= 0) orders_[lv.tail].next = oi; else lv.head = oi;
@@ -329,7 +330,9 @@ class BookT {
   }
 
  private:
-  struct Order { uint64_t id, price, shares; uint32_t sym; uint8_t side; int32_t prev, next; };
+  // H4: 32 B packed (was 40: sym u32 + implicit padding). sym u16 caps the
+  // book at 65,536 interned symbols (real feed: 8,841; guarded in add()).
+  struct Order { uint64_t id, price; uint32_t shares; uint16_t sym; uint8_t side; uint8_t pad_; int32_t prev, next; };
   struct Sym {
     uint64_t key;
     LevelIdx bid;
