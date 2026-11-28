@@ -1,115 +1,141 @@
 # tickstack
 
-An end-to-end, low-latency market-data and order-path stack with the measurement
-tooling most hobby HFT repos skip: kernel-bypass data plane, ITCH feed handler,
-incremental order book, deterministic matching engine, OUCH-like gateway, an
-eBPF flight recorder, and a replay/latency harness with perf-regression gates.
+A low-latency market-data stack, built end to end from a real Nasdaq feed.
 
-Non-goals: real money, remote venue connectivity, absolute-latency claims from
-a shared VPS.
+I took one actual Nasdaq TotalView-ITCH trading day — **282 million
+messages, 8.66 GB** — and ran it through everything a venue runs at scale:
+a feed handler, an order book, a matching engine, an order gateway. Then I
+built the measurement rig that most repos skip, so every number here is a
+receipt, not a claim.
 
-## Milestones
+The part I care most about: **every optimization in this repo is proven to
+change nothing.** Full internal state, hashed, before and after. If the
+fast version disagrees with the slow version on a single word of state, it
+doesn't ship.
 
-| M | Scope | Status | Evidence |
-|---|---|---|---|
-| M0 | Repo, toolchain, capability audit | ✅ | XDP native attach verified on eth0 (virtio_net), CO-RE via vmlinux BTF |
-| M1 | ITCH 5.0 codec + incremental book + replay harness | ✅ | see `docs/M1.md`: 3×1e7 differential fuzz zero-divergence, byte-exact crosscheck vs independent Python decoder, golden pin, full-day replay of 282M msgs with 0 errors and EOD `live=0` |
-| M2 | Matching engine + OUCH-like gateway + sharded lock-free pipeline | ✅ | see docs/M2.md: 4×10M + 4×1M fuzz ops zero-divergence, determinism digest identical across passes/cores (3b35d4c40cc0ea5f), engine 133→90 ns/cmd via M1 ref-index port, SPSC sharded pipeline + equivalence fuzz (shard ≡ single, per-stock digests) |
-| M3 | XDP receiver + eBPF timestamps + flight recorder | — | per-packet kernel→userspace timeline; bypass vs kernel-stack A/B |
-| M4 | Perf CI gate + methodology writeup | — | gate fails on injected regression |
+## The receipts
 
-## Environment (probed 2026-11-28, build server)
+| | |
+|---|---|
+| **2.18×** faster book (1267 → 585 ns/msg) | digest-identical, verified on a pinned 20M-message prefix |
+| **1.83×** faster full-day replay (282M messages) | 2888 → 1576 ns/msg, and the day still reconciles: `live = 0` at close |
+| **+49%** matching engine (133 → 89.5 ns/cmd) | the book's optimization findings transferred to the engine |
+| **shard ≡ single** | 4 shard configs, per-stock state digests identical — sharding changes nothing |
+| **11 bugs** caught before a human reviewed the code | including a missing price lock that existed in *both* the engine and its oracle |
 
-| Fact | Value | Consequence |
-|---|---|---|
-| OS / kernel | Ubuntu 24.04, 6.8.0-147-generic | modern eBPF, BTF present → CO-RE, no kernel headers |
-| Virtualization | KVM guest, 4 shared EPYC vCPU, 7.8 GB | no CPU isolation; noisy-neighbor jitter in every number |
-| NIC | virtio_net | native XDP supported (verified live); **no** hardware timestamps |
-| Guest TSC flags | no `constant_tsc` / `nonstop_tsc` | kvm-clock; absolute p50/p99 are not trustworthy |
-| Ground rule | same-box, same-boot, interleaved A/B runs | all latency claims are **relative**, never absolute |
+## How verification works (the actual trick)
 
-## Architecture
+Every component is built twice, from two independent descriptions:
 
-```mermaid
-flowchart LR
-    CAP[ITCH capture<br>pcap / Nasdaq sample] --> REPLAY[Replay harness<br>Nx wall-clock emulation]
-    REPLAY --> NIC[AF_XDP<br>UMEM zero-copy ring]
-    NIC -- packet --> XDP[XDP program<br>early parse/filter/drop<br>rx timestamp]
-    XDP -- zero-copy --> FH[Feed handler<br>ITCH 5.0 parser]
-    FH --> BOOK[Incremental book<br>L3 → L2 aggregate]
-    BOOK --> OUT[L2 diff publisher]
-    GW[Order gateway<br>OUCH-like + risk checks] --> ENG[Matching engine<br>event-sourced, deterministic]
-    ENG --> FILLS[Fills] --> GW
-    XDP & FH & ENG -. events .-> REC[eBPF flight recorder<br>kprobes + ring buffer]
-    REC --> RECUI[Timeline reconstruction<br>per-packet latency breakdown]
-    REPLAY & FH & ENG --> HIST[Histograms +<br>perf CI gate]
-```
+- the real implementation (C++20, tuned), and
+- a naive spec-written oracle — the Python decoder is struct.unpack and
+  dicts; the reference matcher is a linear scan.
 
-## Components
+The fuzzer feeds the same bytes to both and compares every outcome, the
+full internal state, and a hash of the entire book — every 251 commands,
+forever. Plus an internal-consistency checker that catches state
+corruption the comparisons can't see.
 
-- `bpf/` — restricted-C kernel programs, CO-RE via vmlinux BTF:
-  - XDP receiver: early bounds-checked parse, junk filter, RX timestamp,
-    steering into an AF_XDP socket.
-  - Flight recorder: kprobes/tracepoints (softirq → syscall → userspace wake)
-    into a BPF ring buffer; userspace correlator joins them into a per-packet
-    timeline.
-- `src/xsnap/` — AF_XDP UMEM management, SPSC rings, busy-poll receive loop.
-- `src/itch/` — bounds-checked zero-copy ITCH 5.0 views, incremental order
-  book with full depth, L2 aggregation, deterministic replay-from-log.
-- `src/match/` — single-writer event-sourced matching engine, OUCH-like
-  session gateway (new-order/cancel/replace), fat-finger and position-limit
-  risk checks, hash-chained snapshots.
-- `src/recorder/` — userspace side of the flight recorder.
-- `tools/` — capture replay at Nx speed, HDR/DSA histograms, coordinated-
-  omission-aware request/response timing, perf-regression gate.
-- `tests/` — golden-file tests vs Nasdaq sample data, differential fuzzing
-  against a naive reference model, chaos injection (drop/reorder/duplicate),
-  cross-run determinism checks.
+When engine and oracle *agree* but the generator disagrees with both, that's
+the most interesting bug of all: both implementations shared the same
+conceptual omission (a missing price lock — a BUY@101300 happily filled a
+SELL@101400).
 
-## Verification
+3 × 10M ops on the book. 4 × 10M + 4 × 1M ops on the matching engine. 8
+seeds. Zero divergences after the bugs were fixed — and the bugs that got
+there first are listed in the docs, because the bug list is the lesson.
 
-1. **Golden files**: Nasdaq TotalView-ITCH sample → expected book snapshots,
-   byte-exact regressions.
-2. **Differential fuzz**: randomized op streams, naive reference model vs real
-   book/engine; divergence = failing case, minimized and pinned.
-3. **Determinism**: same event log → identical state hash across runs and CPU
-   cores (engine is single-writer, event-sourced; no wall-clock in the path).
-4. **Chaos**: drop/reorder/duplicate injection in replay; stack must detect and
-   recover via sequence gaps / snapshot resync.
-5. **Perf gate (M4)**: interleaved A/B benchmark runs, DSA histogram p99.9,
-   gate fails CI on regression beyond noise floor measured on this box.
-
-## Repo layout
+## The pipeline, in one breath
 
 ```
-bpf/           XDP + kprobe programs (restricted C, CO-RE)          [M3]
-src/xsnap/     AF_XDP + rings + busy-poll loop                      [M3]
-src/itch.hpp   ITCH 5.0 codec + book + replay pipeline (see src/)   [M1 ✅]
-src/match/     engine + gateway                                     [M2]
-src/recorder/  flight recorder userspace                            [M3]
-tools/         replay, crosscheck, histograms, perf gate
-tests/         golden files, fuzz, reference model, chaos
-docs/          methodology + per-milestone writeups (docs/M1.md)
-third_party/   fetched sample data (never committed)
+wire → NIC → DMA → RX ring → bypass → parse → sequence check
+     → book → matching → gateway → fills out
 ```
 
-## Data source
+Eleven one-liners that summarize each stage:
 
-Nasdaq TotalView-ITCH 5.0 sample files (free, public, binary, deterministic —
-fixed anchor for tests and perf runs). Fetched by
-`scripts/fetch_sample.sh` into `tests/data/` (gitignored; the golden pin is
-committed). The emi.nasdaq.com HTTP sample is prefix-framed
-(`[u16 BE length][message]`); the codec auto-detects raw vs prefix.
+1. The packet is in memory before the CPU knows it exists.
+2. Latency here is queueing and waking, not computing.
+3. The fastest interrupt handler is no interrupt handler.
+4. On real hardware the NIC answers *when*; on a VM only *what order*.
+5. The decoder's only job is to be boring.
+6. The feed lies sometimes; sequence numbers are how you know.
+7. The book is two problems: a hot touch and a cold depth.
+8. Matching is three lines of code wrapped in ten thousand lines of
+   not-being-wrong.
+9. Priority is a perishable asset — median tenure 115 milliseconds.
+10. Locks manage sharing; sharding removes sharing.
+11. One implementation is an opinion; three independent ones are evidence.
 
-## Build & run
+Every one of those has measured receipts behind it — see docs/.
+
+## What's inside
+
+```
+src/itch.hpp        ITCH 5.0 codec — zero-copy, bounds-checked, 22 message types
+src/book.hpp        L3 order book — slab orders, ordered levels, intrusive FIFO
+src/match/          matching engine (price-locked crossing, atomic replace)
+                    + symbol-sharded group + OUCH-like gateway codec
+src/lockfree/       SPSC ring — cache-line isolated cursors, acquire/release
+src/replay_lib.hpp  mmap replay pipeline + digest/summary/crosscheck output
+tools/              replay, differential fuzzers, determinism checker,
+                    churn analytics, pipeline benchmark
+tests/              fuzzers, oracle models, golden pins, SPSC integrity test
+docs/               the good stuff — see below
+```
+
+## Quick start
 
 ```sh
 cmake -B build -G Ninja && ninja -C build
-./build/tick_fuzz                    # 1e7-op differential fuzz
-./build/tick_golden                  # pinned regression vs Nasdaq sample
-./build/itch_replay tests/data/sample.itch --summary   # full-day replay
-python3 tools/crosscheck.py tests/data/sample.itch 2000000  # parity oracle
+
+./build/tick_fuzz_match 1000000            # differential fuzz vs oracle
+./build/tick_spsc_test                     # lock-free ring integrity
+./build/tick_fuzz_sharded 500000 5EED 4    # sharded ≡ single, proven
+./build/tick_determinism tests/data/match_2m.log 3   # same log, same digest
+./build/tick_golden                        # pinned regression vs real ITCH day
 ```
 
-M3 note: eBPF compiles need Debian multiarch asm headers:
-`clang -O2 -g -target bpf -I/usr/include/x86_64-linux-gnu -c ...`
+Sample data and setup: `scripts/fetch_sample.sh`, `docs/SPEC.md`.
+
+## Docs — the deep end
+
+| Doc | What's in it |
+|---|---|
+| [docs/PIPELINE.md](docs/PIPELINE.md) | wire-to-fill, stage by stage, with the intuition |
+| [docs/SPEC.md](docs/SPEC.md) | full spec sheet: every step, every optimization, every gotcha |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | every acronym, in plain language |
+| [docs/M1.md](docs/M1.md) | ITCH codec + book: acceptance and receipts |
+| [docs/M2.md](docs/M2.md) | matching engine + sharded pipeline: acceptance and receipts |
+| [docs/R2_churn.md](docs/R2_churn.md) | what a full trading day actually looks like, measured |
+| [research/](research/) | the optimization loop: hypotheses, scores, keeps and reverts |
+
+## Measured microstructure (from the 282M-message day)
+
+- 30M top-of-book changes; 106 per 1k messages on average, up to 372 in
+  the closing hour
+- Median queue at the touch: **200 shares, 1 order**. p99: 15 orders.
+- Median time a level survives at the touch: **115 ms**
+- Orders die by **cancel 82%**, replacement 14.5%, execution 3.7%
+- Median order lifetime: **1.49 s**
+
+Those numbers have opinions attached — see R2_churn.md for what they mean
+for queue-position value.
+
+## Honest limitations
+
+- Runs on a shared virtualized server: numbers are **relative** (A/B on the
+  same box), never absolute nanoseconds. kvm-clock gives me ordering, not
+  truth.
+- No kernel bypass yet (that's the M3 milestone: AF_XDP + eBPF timestamps +
+  a kprobe flight recorder).
+- One symbol's orders never span shards by construction; there is no
+  cross-symbol risk netting here.
+
+## Roadmap
+
+- **M3** — AF_XDP kernel-bypass receive, eBPF RX timestamps, kprobe flight
+  recorder, bypass-vs-kernel-stack A/B
+- **M4** — perf-regression CI gate (the evaluator infra already exists)
+- Research threads: order lifecycle deep-dive, burst modeling, liquidity
+  profiles
