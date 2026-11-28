@@ -60,4 +60,10 @@ inline Factory find(const std::string& name) {
 inline const bool _reg_map_uum =
     reg("map_uum", [] { return std::unique_ptr<IBook>(new Adapter<book::Book>()); });
 
+// openrefmix (H2b): open addressing with multiplicative key mixing.
+inline const bool _reg_openrefmix =
+    reg("openrefmix", [] {
+      return std::unique_ptr<IBook>(new Adapter<book::BookT<book::StdLevelIdx, book::OpenRefMixIdx>>());
+    });
+
 }  // namespace bench

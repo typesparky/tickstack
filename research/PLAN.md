@@ -8,43 +8,59 @@ required inputs BEFORE iteration 1.
 - **score_command**: `./research/score.sh` (sha256 logged below; never edited
   mid-run — re-version instead).
 - **What it does**: rebuilds the tree, runs the differential fuzz guardrail
-  (2M ops, seed 5EED), then measures the CURRENT `./build/book_bench` against
-  the FROZEN control binary (`research/control/bench_control`, built from
-  pre-refactor code) on the pinned 20M-message prefix of the Nasdaq sample.
-  Interleaved A/B, 3 rounds, medians. Emits one JSON object:
-  `{score, n, control, ratio, rss_max_kb, digest_ok, fuzz_ok, digests}`.
-- **direction**: minimize `score` (median warm ns/msg).
-- **Correctness anchor (external ground truth)**: variant digest on the real
-  20M-message prefix must equal `68cbd00e4567c3ca` (the value pinned by
-  M1's golden pipeline from the baseline implementation). A faster variant
+  (2M ops, seed 5EED), then measures `$VARIANT` (default `map_uum`) against
+  `$CONTROL_VARIANT` (default `map_uum` = M1 baseline policies) on the pinned
+  20M-message prefix of the Nasdaq sample. Interleaved A/B, 3 rounds, medians,
+  both from the same build (so the virtual-dispatch overhead in the bench
+  adapter is identical for all variants). Emits one JSON object:
+  `{score, n, control, ratio, rss_max_kb, digest_ok, fuzz_ok}`.
+- **direction**: minimize `ratio` (variant vs control within the same run) and
+  `score` (median warm ns/msg).
+- **Correctness anchor (external ground truth)**: every variant's digest on
+  the real 20M-message prefix must equal `68cbd00e4567c3ca` (the value pinned
+  by M1's golden pipeline from the baseline implementation). A faster variant
   with any other digest is a FAILURE, not a win.
 - **Guardrails**: fuzz PASS, digest_ok, build success, evaluator unchanged.
 
-## Baseline
+## Baseline (iteration 0, measured)
 
-To be measured by `score.sh` before iteration 1 (control == variant binary at
-that moment, so `ratio` must read ~1.0).
+- score 1267.52 ns/msg warm median (20M prefix, book grows to 1.7M live
+  orders at the open), control ratio 1.0034 (sanity), digest_ok, fuzz_ok,
+  RSS 914 MB. Evaluator sha256
+  `89fbc73b0f6c8417412cf3cfe7109031812694504b0701dcb009da2244e06ec9`.
+
+## Decision rule (set after observing inter-run drift)
+
+Cross-time control drift measured +3.6% between iteration 0 and H1 runs
+(shared vCPU neighbor noise). Therefore: **keep/revert decisions use the
+within-run `ratio` (variant vs control measured interleaved in the same
+score run)**. Noise floor ≈ 4%; keep only on ratio ≤ 0.96 or a consistent
+drop across the 3 rounds. `score` is reported for continuity only.
 
 ## Hypotheses (one per iteration)
 
-| # | Hypothesis | Mechanism |
-|---|---|---|
-| H1 | Template extraction of the book (policies for level index + ref index), baseline policies first | expected score-neutral; enables the rest; verifies harness |
-| H2 | Order-ref index (ref→slot) as open-addressing linear-probe table (backward-shift deletion) | E/X/D/C/U ≈ 53.7% of messages do a ref lookup; unordered_map costs a pointer-chase + allocator traffic per op; one contiguous probe array should cut it |
-| H3 | Price-level index as open-addressing hash (global 128-bit key sym‖price per side), ordered traversal only on demand (canonical sorts) | A = 124M msgs (44%) each do a level find-or-create; red-black tree walk is O(log L) pointer-chasing |
-| H4 | Pack Order slab entry 40→32 B (sym u16, side folded into padding) | denser slab → better cache residency at 1.7M live orders |
+| # | Hypothesis | Mechanism | Status |
+|---|---|---|---|
+| H1 | Template extraction of level/ref index policies | enablement, expected neutral | ✅ kept: within-run ratio 1.0061, digest_ok |
+| H2 | Order-ref index (ref→slot) as open-addressing linear-probe table, backward-shift deletion | E/X/C/D/U ≈ 53.7% of messages do a ref lookup; unordered_map = pointer chase + allocator traffic; contiguous probe array should cut it | pending |
+| H3 | Price-level index as open-addressing hash (global 128-bit key sym‖price per side), ordered traversal only on demand (canonical sorts) | A = 124M msgs (44%) each do a level find-or-create; red-black tree walk is O(log L) pointer-chasing | pending |
+| H4 | Pack Order slab entry 40→32 B (sym u16, side folded into padding) | denser slab → better cache residency at 1.7M live orders | pending |
+| H5 | Symbol interning via hash table + sorted-on-demand symbol list (canonical iterates 8841 symbols once at end; per-add cost drops from O(log S) tree walk to O(1) probe) | every add (~44% of msgs) interns its symbol | pending |
+
+## Bottom-line framing (project constraint)
+
+This is a small institutional ticker-plant feed handler. Per-message CPU on
+the hot path sets symbols-per-core capacity, burst headroom (dropped/late
+quotes at the open are missed fills), and infra cost. The full 282M-message
+day is the untouched holdout for the final writeup only — never tuned on.
 
 ## Stop conditions
 
-Score flat for two consecutive iterations, all hypotheses exhausted, or a
-guardrail failure that survives one retry (retry only on infra flake, e.g.
-transient build failure — never on a correctness failure).
+Score flat (within-run ratio ≥ 0.96) for two consecutive iterations, all
+hypotheses exhausted, or a guardrail failure that survives one retry (retry
+only on infra flake — never on a correctness failure).
 
-## Protocol notes
+## Ledger
 
-- Same box, same prefix, interleaved A/B against frozen control — absorbs
-  noisy-neighbor drift; `ratio` is the decision metric, `score` the reported one.
-- Keep = ratio improves AND guardrails pass. Revert otherwise. Every decision
-  appended to `research/agy_runs.jsonl`.
-- Never tune on anything but the pinned 20M prefix; the full 282M day is the
-  untouched holdout for the final writeup only.
+`research/agy_runs.jsonl` — one record per iteration: hypothesis, change,
+score, baseline, kept, notes.
