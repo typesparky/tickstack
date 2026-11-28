@@ -5,6 +5,8 @@
 // a small constant cost, but it is IDENTICAL for every variant (including the
 // map_uum control), so A/B ratios stay fair. Absolute ns/msg is slightly
 // inflated for all variants equally — documented in research/PLAN.md.
+// canonical() is exposed so tick_fuzz can differentially verify ANY variant
+// against the naive reference model, not just the default book.
 #include <functional>
 #include <memory>
 #include <string>
@@ -21,6 +23,7 @@ struct IBook {
   virtual bool feed(const unsigned char* p, uint64_t* counts) = 0;
   virtual uint64_t digest() const = 0;
   virtual size_t live() const = 0;
+  virtual void canonical(std::vector<uint64_t>& out) const = 0;
 };
 
 template <class B>
@@ -31,6 +34,7 @@ struct Adapter final : IBook {
   }
   uint64_t digest() const override { return b.digest(); }
   size_t live() const override { return b.live(); }
+  void canonical(std::vector<uint64_t>& out) const override { b.canonical(out); }
 };
 
 using Factory = std::function<std::unique_ptr<IBook>()>;
@@ -66,13 +70,13 @@ inline const bool _reg_openrefmix =
       return std::unique_ptr<IBook>(new Adapter<book::BookT<book::StdLevelIdx, book::OpenRefMixIdx>>());
     });
 
-// hashlvl (H3): mixed-hash level index; refs still unordered_map.
+// hashlvl (H3, KEPT): mixed-hash level index; refs still unordered_map.
 inline const bool _reg_hashlvl =
     reg("hashlvl", [] {
       return std::unique_ptr<IBook>(new Adapter<book::BookT<book::HashLevelIdx, book::UMapRefIdx>>());
     });
 
-// best_pair (H6 planned): HashLevelIdx + OpenRefMixIdx composed.
+// best_pair (H6, KEPT): HashLevelIdx + OpenRefMixIdx composed. + H4 packing.
 inline const bool _reg_best_pair =
     reg("best_pair", [] {
       return std::unique_ptr<IBook>(new Adapter<book::BookT<book::HashLevelIdx, book::OpenRefMixIdx>>());

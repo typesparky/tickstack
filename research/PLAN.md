@@ -42,10 +42,17 @@ drop across the 3 rounds. `score` is reported for continuity only.
 | # | Hypothesis | Mechanism | Status |
 |---|---|---|---|
 | H1 | Template extraction of level/ref index policies | enablement, expected neutral | ✅ kept: within-run ratio 1.0061, digest_ok |
-| H2 | Order-ref index (ref→slot) as open-addressing linear-probe table, backward-shift deletion | E/X/C/D/U ≈ 53.7% of messages do a ref lookup; unordered_map = pointer chase + allocator traffic; contiguous probe array should cut it | pending |
-| H3 | Price-level index as open-addressing hash (global 128-bit key sym‖price per side), ordered traversal only on demand (canonical sorts) | A = 124M msgs (44%) each do a level find-or-create; red-black tree walk is O(log L) pointer-chasing | pending |
-| H4 | Pack Order slab entry 40→32 B (sym u16, side folded into padding) | denser slab → better cache residency at 1.7M live orders | pending |
-| H5 | Symbol interning via hash table + sorted-on-demand symbol list (canonical iterates 8841 symbols once at end; per-add cost drops from O(log S) tree walk to O(1) probe) | every add (~44% of msgs) interns its symbol | pending |
+| H2 | Order-ref index as open-addressing linear-probe (identity-mapped keys) | same as H2b but without key mixing | ❌ falsified: ratio 2.2578 — sequential Nasdaq refs cluster in power-of-2 linear probing; reverted |
+| H2b | Same table with multiplicative key mixing (ref·φ high bits) | mixing scatters sequential keys | ✅ kept: ratio 0.7358 |
+| H3 | Price-level index as open-addressing hash, mixed keys, sorted-on-demand canonical | A = 124M msgs (44%) each do a level find-or-create; red-black tree walk is O(log L) pointer-chasing | ✅ kept: ratio 0.6885 |
+| H6 | Composition of H2b + H3 | wins should stack | ✅ kept: ratio 0.4376 (super-multiplicative) |
+| H4 | Pack Order slab entry 40→32 B (sym u16, guarded cap) | denser slab → better cache residency at 1.7M live orders | ✅ kept: cross-time −4.7% + RSS −13 MB (decided cross-time: shared-body change) |
+| H5 | Symbol interning via hash + sorted-on-demand keys | every add interns its symbol | ❌ falsified: +0.7% (within noise) at 8,841 symbols; reverted |
+
+**Stop condition met** after H5: two consecutive non-improving iterations.
+Final kept configuration:  (HashLevelIdx + OpenRefMixIdx) + packed
+Order = **~580-592 ns/msg vs 1267.52 baseline on the pinned prefix (2.18×)**,
+digest-identical to M1, differential fuzz clean on the winning variant.
 
 ## Bottom-line framing (project constraint)
 
