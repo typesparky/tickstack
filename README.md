@@ -1,5 +1,7 @@
 # tickstack
 
+[![ci](https://github.com/typesparky/tickstack/actions/workflows/ci.yml/badge.svg)](https://github.com/typesparky/tickstack/actions/workflows/ci.yml)
+
 An auto-researched, low-latency market data processing system, built end to end from a real Nasdaq feed.
 
 I took one actual Nasdaq TotalView-ITCH trading day — **282 million

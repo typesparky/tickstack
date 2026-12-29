@@ -13,6 +13,8 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 find_package(Threads REQUIRED)
 
+enable_testing()
+
 add_executable(itch_replay tools/replay.cpp)
 target_include_directories(itch_replay PRIVATE src)
 
@@ -44,3 +46,11 @@ target_link_libraries(bench_sharded PRIVATE Threads::Threads)
 
 add_executable(tick_fuzz_sharded tests/fuzz_sharded.cpp)
 target_include_directories(tick_fuzz_sharded PRIVATE src tests)
+
+# Data-free tests: everything below generates its own stream, so CI needs no
+# Nasdaq day on disk. tick_golden and tick_determinism need real captured data
+# and stay manual.
+add_test(NAME fuzz_book COMMAND tick_fuzz 2000000)
+add_test(NAME fuzz_match COMMAND tick_fuzz_match 20000)
+add_test(NAME fuzz_sharded COMMAND tick_fuzz_sharded 20000)
+add_test(NAME spsc_ring COMMAND tick_spsc_test)
