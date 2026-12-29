@@ -213,9 +213,10 @@ docs/               architecture, spec sheet, glossary, per-milestone receipts
 ```sh
 cmake -B build -G Ninja && ninja -C build
 
-./build/tick_fuzz_match 1000000            # differential fuzz vs oracle
+./build/tick_fuzz_match 20000              # differential fuzz vs oracle, ~4s
+./build/tick_fuzz_match 100000             # ~26s: the oracle scan is superlinear
 ./build/tick_spsc_test                     # lock-free ring integrity
-./build/tick_fuzz_sharded 500000 5EED 4    # sharded ≡ single, proven
+./build/tick_fuzz_sharded 20000 5EED 4     # sharded ≡ single, proven, ~4s
 ./build/tick_determinism tests/data/match_2m.log 3   # same log, same digest
 ./build/tick_golden                        # pinned regression vs real ITCH day
 ```
